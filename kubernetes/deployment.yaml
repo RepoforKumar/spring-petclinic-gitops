@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: spring-petclinic
-          image: 271111372906.dkr.ecr.us-west-2.amazonaws.com/spring-petclinic:9
+          image: 271111372906.dkr.ecr.us-west-2.amazonaws.com/spring-petclinic:10
           ports:
             - containerPort: 8080
           imagePullPolicy: Always
