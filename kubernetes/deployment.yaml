@@ -16,6 +16,7 @@ spec:
   template:
     metadata:
       labels:
+        version: v1
         app: spring-petclinic
 
     spec:

@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spring-petclinic-v2
+  namespace: default
+  labels:
+    app: spring-petclinic
+    version: v2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spring-petclinic
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: spring-petclinic
+        version: v2
+    spec:
+      containers:
+        - name: spring-petclinic
+          image: 271111372906.dkr.ecr.us-west-2.amazonaws.com/spring-petclinic:12
+          ports:
+            - containerPort: 8080
+          imagePullPolicy: Always
