@@ -195,3 +195,52 @@ Never commit AWS credentials, access tokens or plaintext production secrets. EKS
 ## Project outcome
 
 This project demonstrates an end-to-end workflow combining application CI, container image publishing, GitOps-based Kubernetes delivery, service mesh configuration and live canary traffic validation on Amazon EKS.
+
+## Step-by-step working method — deploy and validate the canary
+
+This repository is the Kubernetes desired-state source of truth. Apply the Argo CD Application once; after that, make workload and routing changes through Git rather than applying individual workload manifests manually.
+
+1. **Prepare the cluster.** Use an existing EKS cluster with `kubectl` configured. Argo CD and Istio must already be installed, and the `default` namespace must have Istio sidecar injection enabled.
+
+   ```bash
+   kubectl config current-context
+   kubectl get nodes
+   kubectl get pods -n argocd
+   kubectl get pods -n istio-system
+   ```
+
+2. **Register this Git repository with Argo CD** by applying the checked-in Application manifest:
+
+   ```bash
+   kubectl apply -f argocd/application.yaml
+   ```
+
+   The Application watches the `main` branch and the `kubernetes/` path. Automated sync, self-heal and pruning are enabled in the manifest.
+
+3. **Wait for reconciliation and inspect the application:**
+
+   ```bash
+   kubectl get application spring-petclinic -n argocd
+   kubectl get deployments,pods,services -n default
+   kubectl get destinationrule,virtualservice -n default
+   ```
+
+   Confirm the stable and canary Deployments become available and the application pods have their Envoy sidecars.
+
+4. **Check the service-mesh data plane:**
+
+   ```bash
+   istioctl proxy-status
+   kubectl get pods -n default -l app=spring-petclinic --show-labels
+   ```
+
+   Inspect the route configuration on a current application pod using the commands in [the canary deployment guide](docs/canary-deployment.md). The intended weights in the checked-in VirtualService are 90 for v1 and 10 for v2.
+
+5. **Run the in-mesh traffic test.** Follow the temporary test-pod procedure in [docs/canary-deployment.md](docs/canary-deployment.md). The recorded 100-request sample returned 92 stable responses, 8 canary responses and zero failures; a different sample can vary.
+
+6. **Change or roll back traffic through Git.** Edit `kubernetes/virtual-service.yaml`, commit and push. For a traffic-only rollback, set v1 to 100 and v2 to 0, then confirm Argo CD sync and inspect the route loaded by Envoy. See [docs/rollback.md](docs/rollback.md) before removing the canary Deployment.
+
+7. **Clean up deliberately.** Remove the Argo CD Application and workloads only when the lab is finished and you understand the effect of automated pruning. The EKS cluster and its AWS infrastructure are managed separately by Terraform; this repository does not create or destroy the cluster.
+
+Never commit AWS credentials, kubeconfig files or plaintext secrets. The project is a learning implementation; automated metric-based promotion and rollback are not included.
+
